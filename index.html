@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>تطبيق معسكر الهدوء</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --surface: #1e293b;
+            --primary: #3b82f6;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --text: #f8fafc;
+            --nav-bg: #0b1120;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { 
+            background-color: var(--bg-color); 
+            color: var(--text); 
+            display: flex; 
+            flex-direction: row; 
+            height: 100vh; 
+            overflow: hidden; 
+        }
+        
+        /* القائمة الجانبية للتصفح */
+        .sidebar {
+            width: 90px;
+            background: var(--nav-bg);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 15px;
+            align-items: center;
+            border-left: 1px solid #1e293b;
+            padding: 10px 0;
+            z-index: 1000;
+        }
+        .nav-item {
+            background: none;
+            border: none;
+            color: #64748b;
+            font-size: 11px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            font-weight: bold;
+            width: 100%;
+            padding: 12px 0;
+            transition: 0.2s;
+        }
+        .nav-item.active { 
+            color: var(--primary); 
+            background: rgba(59, 130, 246, 0.1); 
+            border-right: 4px solid var(--primary); 
+        }
+        .nav-icon { font-size: 26px; }
+
+        /* محتوى التطبيق */
+        .app-content { flex: 1; height: 100%; position: relative; }
+        .section { display: none; height: 100%; width: 100%; padding: 20px; animation: fadeIn 0.25s ease-out; }
+        .section.active { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+
+        h2 { margin-bottom: 10px; font-size: 22px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .card { background: var(--surface); padding: 25px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); text-align: center; max-width: 500px; width: 95%; }
+        
+        /* العداد */
+        .timer-box { font-size: 26px; font-weight: bold; color: var(--accent); margin: 20px 0; background: #090d16; padding: 15px; border-radius: 12px; border: 1px solid #1e293b; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5); }
+
+        /* المرسم بملء الشاشة */
+        #drawApp.active { padding: 0; display: block; position: relative; }
+        .canvas-container { position: relative; width: 100%; height: 100%; }
+        canvas { background: #ffffff; display: block; width: 100%; height: 100%; }
+        
+        /* أدوات الرسم العائمة */
+        .floating-tools {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(15, 23, 42, 0.85);
+            padding: 10px 15px;
+            border-radius: 40px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+            z-index: 10;
+        }
+        .tool-btn { background: #334155; color: white; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: bold; transition: 0.2s; }
+        .tool-btn.active-tool { background: var(--primary); }
+        .tool-btn:active { transform: scale(0.95); }
+        input[type="color"] { border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; background: transparent; }
+        input[type="range"] { width: 80px; accent-color: var(--primary); }
+
+        /* لعبة X-O */
+        .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 280px; margin: 0 auto; width: 100%; }
+        .cell { background: #334155; height: 85px; border-radius: 15px; display: flex; justify-content: center; align-items: center; font-size: 38px; font-weight: bold; cursor: pointer; transition: 0.15s; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
+        .cell:active { transform: scale(0.92); }
+        .status { margin-bottom: 15px; font-size: 18px; font-weight: bold; color: #94a3b8; }
+
+        /* الأفكار المقسمة */
+        .category-buttons { display: flex; gap: 8px; justify-content: center; margin-bottom: 15px; width: 100%; }
+        .cat-btn { background: #334155; border: none; color: white; padding: 8px 12px; border-radius: 10px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .cat-btn.active { background: #f59e0b; }
+        .idea-text { font-size: 20px; color: #f59e0b; min-height: 80px; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; font-weight: bold; line-height: 1.4; }
+        
+        .btn-main { background: var(--primary); color: white; border: none; padding: 12px 24px; font-size: 15px; border-radius: 10px; cursor: pointer; width: 100%; font-weight: bold; transition: 0.2s; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+        .btn-main:active { transform: scale(0.97); }
+    </style>
+</head>
+<body>
+
+    <nav class="sidebar">
+        <button class="nav-item active" onclick="switchTab('home')">
+            <span class="nav-icon">🏠</span><span>الرئيسية</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('drawApp')">
+            <span class="nav-icon">🎨</span><span>المرسم</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('xoApp')">
+            <span class="nav-icon">🎮</span><span>X-O</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('ideasApp')">
+            <span class="nav-icon">💡</span><span>أفكار</span>
+        </button>
+    </nav>
+
+    <div class="app-content">
+        <div id="home" class="section active">
+            <div class="card">
+                <h2>معسكر الـ 10 أيام 🛡️</h2>
+                <p>مرحباً بك في وضع الهدوء الرقمي والتركيز.</p>
+                <div class="timer-box" id="countdown">جاري حساب الوقت...</div>
+                <p style="font-size: 13px; color: #94a3b8;">الوقت يعمل بدقة ومحفوظ بالكامل أوفلاين.</p>
+            </div>
+        </div>
+
+        <div id="drawApp" class="section">
+            <div class="canvas-container">
+                <div class="floating-tools">
+                    <input type="color" id="colorPicker" value="#1e293b">
+                    <input type="range" id="brushSize" min="1" max="30" value="6">
+                    <button class="tool-btn active-tool" id="penBtn" onclick="usePen()">قلم</button>
+                    <button class="tool-btn" id="eraserBtn" onclick="useEraser()">أستيكة</button>
+                    <button class="tool-btn" onclick="undo()" style="background: #64748b;">تراجع</button>
+                    <button class="tool-btn" onclick="downloadImage()" style="background: var(--accent);">حفظ 💾</button>
+                    <button class="tool-btn" onclick="clearCanvas()" style="background: var(--danger);">مسح</button>
+                </div>
+                <canvas id="canvas"></canvas>
+            </div>
+        </div>
+
+        <div id="xoApp" class="section">
+            <div class="card">
+                <h2>العب ضد الكمبيوتر الذكي 🤖</h2>
+                <div class="status" id="gameStatus">دورك الآن (X)</div>
+                <div class="board" id="board"></div>
+                <button class="btn-main" style="margin-top:20px;" onclick="resetGame()">إعادة اللعب</button>
+            </div>
+        </div>
+
+        <div id="ideasApp" class="section">
+            <div class="card">
+                <h2>ماذا أفعل الآن؟ 🤔</h2>
+                <div class="category-buttons">
+                    <button class="cat-btn active" id="cat-action" onclick="setCategory('action')">حركة ونشاط 🏃‍♂️</button>
+                    <button class="cat-btn" id="cat-relax" onclick="setCategory('relax')">راحة واسترخاء 🧘‍♂️</button>
+                    <button class="cat-btn" id="cat-mind" onclick="setCategory('mind')">تحدي وعقل 🧠</button>
+                </div>
+                <div class="idea-text" id="ideaText">اختر القسم ثم اضغط على زر الاقتراح!</div>
+                <button class="btn-main" onclick="generateIdea()">اقتراح عشوائي ✨</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // تسجيل الـ Service Worker لتشغيل التطبيق بدون نت
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => console.log('Service Worker Registered!', reg))
+                .catch(err => console.log('Service Worker Failed!', err));
+        });
+    }
+
+    // --- 1. العداد الثابت ---
+    let startTime = localStorage.getItem('detox_start_time');
+    if (!startTime) {
+        startTime = new Date().getTime();
+        localStorage.setItem('detox_start_time', startTime);
+    }
+    const targetTime = parseInt(startTime) + (10 * 24 * 60 * 60 * 1000);
+
+    function updateTimer() {
+        const diff = targetTime - new Date().getTime();
+        if (diff <= 0) {
+            document.getElementById("countdown").innerHTML = "لقد أتممت الـ 10 أيام بنجاح! كفو عليك 🎉";
+            return;
+        }
+        const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000);
+        const m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
+        document.getElementById("countdown").innerHTML = `${d} يوم : ${h} ساعة : ${m} دقيقة : ${s} ثانية`;
+    }
+    setInterval(updateTimer, 1000);
+    updateTimer();
+
+    // --- 2. التبديل بين الشاشات ---
+    function switchTab(tabId) {
+        document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        event.currentTarget.classList.add('active');
+        if(tabId === 'drawApp') {
+            setTimeout(resizeCanvas, 50); // تأخير بسيط لضمان أبعاد الشاشة الصحيحة
+        }
+    }
+
+    // --- 3. المرسم الاحترافي (مع ميزة التراجع والحفظ) ---
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let isDrawing = false, isEraser = false;
+    let restoreArray = []; // لحفظ خطوات الرسم (التراجع)
+    let index = -1;
+
+    function resizeCanvas() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        // إعادة تعيين المصفوفة لتجنب مشاكل المقاسات
+        restoreArray = [];
+        index = -1;
+        saveState();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function startDraw(e) { 
+        isDrawing = true; 
+        draw(e); 
+    }
+    function endDraw() { 
+        if(isDrawing) {
+            ctx.beginPath();
+            isDrawing = false;
+            saveState();
+        }
+    }
+    function draw(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX || e.touches[0].clientX) - rect.left;
+        const y = (e.clientY || e.touches[0].clientY) - rect.top;
+        
+        ctx.lineWidth = document.getElementById('brushSize').value;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = isEraser ? "white" : document.getElementById('colorPicker').value;
+        
+        ctx.lineTo(x, y); 
+        ctx.stroke();
+        ctx.beginPath(); 
+        ctx.moveTo(x, y);
+    }
+
+    function saveState() {
+        index++;
+        restoreArray.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+    }
+
+    function undo() {
+        if (index <= 0) {
+            clearCanvas();
+        } else {
+            index--;
+            restoreArray.pop();
+            ctx.putImageData(restoreArray[index], 0, 0);
+        }
+    }
+
+    function usePen() { isEraser = false; document.getElementById('penBtn').classList.add('active-tool'); document.getElementById('eraserBtn').classList.remove('active-tool'); }
+    function useEraser() { isEraser = true; document.getElementById('eraserBtn').classList.add('active-tool'); document.getElementById('penBtn').classList.remove('active-tool'); }
+    function clearCanvas() { ctx.fillStyle = "white"; ctx.fillRect(0, 0, canvas.width, canvas.height); restoreArray = []; index = -1; saveState(); }
+    
+    function downloadImage() {
+        const link = document.createElement('a');
+        link.download = 'drawing.png';
+        link.href = canvas.toDataURL();
+        link.click();
+    }
+
+    canvas.addEventListener('mousedown', startDraw); canvas.addEventListener('mouseup', endDraw); canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('touchstart', startDraw); canvas.addEventListener('touchend', endDraw); canvas.addEventListener('touchmove', draw);
+
+    // --- 4. ذكاء اصطناعي X-O (خوارزمية مينيماكس لذكاء غير قابل للهزيمة) ---
+    let board = ["", "", "", "", "", "", "", "", ""];
+    let gameActive = true;
+    const human = "X", ai = "O";
+    const winCombos = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+    function createBoard() {
+        const boardDiv = document.getElementById("board");
+        boardDiv.innerHTML = "";
+        board.forEach((cell, i) => {
+            const cellDiv = document.createElement("div");
+            cellDiv.className = `cell`;
+            cellDiv.style.color = cell === 'X' ? 'var(--danger)' : 'var(--primary)';
+            cellDiv.innerText = cell;
+            cellDiv.onclick = () => playerMove(i);
+            boardDiv.appendChild(cellDiv);
+        });
+    }
+
+    function playerMove(i) {
+        if (board[i] !== "" || !gameActive) return;
+        board[i] = human;
+        createBoard();
+        if (checkWin(board, human)) {
+            endGame("أنت كسبت! مستحيل! 🎉");
+            return;
+        }
+        if (checkTie()) {
+            endGame("تعادل رائع! 🤝");
+            return;
+        }
+        
+        document.getElementById("gameStatus").innerText = "الذكاء الاصطناعي يفكر عميقاً...";
+        gameActive = false;
+        setTimeout(aiMove, 300);
+    }
+
+    function aiMove() {
+        let bestMove = minimax(board, ai).index;
+        board[bestMove] = ai;
+        createBoard();
+        if (checkWin(board, ai)) {
+            endGame("الكمبيوتر فاز! حاول مرة أخرى 🤖");
+            return;
+        }
+        if (checkTie()) {
+            endGame("تعادل رائع! 🤝");
+            return;
+        }
+        gameActive = true;
+        document.getElementById("gameStatus").innerText = "دورك الآن (X)";
+    }
+
+    function endGame(msg) {
+        document.getElementById("gameStatus").innerText = msg;
+        gameActive = false;
+    }
+
+    function checkWin(b, player) {
+        return winCombos.some(combo => combo.every(index => b[index] === player));
+    }
+
+    function checkTie() {
+        return board.every(cell => cell !== "");
+    }
+
+    // خوارزمية مينيماكس الذكية
+    function minimax(newBoard, player) {
+        let availSpots = newBoard.map((val, i) => val === "" ? i : null).filter(val => val !== null);
+
+        if (checkWin(newBoard, human)) { return {score: -10}; }
+        else if (checkWin(newBoard, ai)) { return {score: 10}; }
+        else if (availSpots.length === 0) { return {score: 0}; }
+
+        let moves = [];
+        for (let i = 0; i < availSpots.length; i++) {
+            let move = {};
+            move.index = availSpots[i];
+            newBoard[availSpots[i]] = player;
+
+            if (player === ai) {
+                let result = minimax(newBoard, human);
+                move.score = result.score;
+            } else {
+                let result = minimax(newBoard, ai);
+                move.score = result.score;
+            }
+
+            newBoard[availSpots[i]] = "";
+            moves.push(move);
+        }
+
+        let bestMove;
+        if (player === ai) {
+            let bestScore = -10000;
+            for (let i = 0; i < moves.length; i++) {
+                if (moves[i].score > bestScore) {
+                    bestScore = moves[i].score;
+                    bestMove = i;
+                }
+            }
+        } else {
+            let bestScore = 10000;
+            for (let i = 0; i < moves.length; i++) {
+                if (moves[i].score < bestScore) {
+                    bestScore = moves[i].score;
+                    bestMove = i;
+                }
+            }
+        }
+        return moves[bestMove];
+    }
+
+    function resetGame() {
+        board = ["", "", "", "", "", "", "", "", ""];
+        gameActive = true;
+        document.getElementById("gameStatus").innerText = "دورك الآن (X)";
+        createBoard();
+    }
+    createBoard();
+
+    // --- 5. قسم الأفكار حسب الفئة ---
+    let currentCategory = 'action';
+    const ideasDB = {
+        action: [
+            "العب 15 عدة ضغط أو تمارين بطن فوراً!",
+            "انزل اتمشى في الشارع حوالين البيت لمدة ربع ساعة بدون هاتف.",
+            "قم بتنظيف وترتيب غرفتك بالكامل والتخلص من الأشياء الزائدة.",
+            "قم ببعض تمارين الإطالة (Stretching) لتنشيط دورتك الدموية."
+        ],
+        relax: [
+            "اصنع كوباً من الشاي الساخن أو الأعشاب واشربه في صمت تام.",
+            "خذ دوشاً دافئاً واسترخِ لمدة نصف ساعة في هدوء.",
+            "اجلس مغمض العينين وخذ 10 أنفاس عميقة وبطيئة جداً.",
+            "استمع إلى أصوات الطبيعة أو تأمل هدوء غرفتك."
+        ],
+        mind: [
+            "افتح كتاباً ورقياً واقرأ بتركيز كامل لمدة 15 دقيقة على الأقل.",
+            "اكتب قائمة بأهدافك الشخصية لـ 3 أشهر القادمة في ورقة حقيقية.",
+            "تعلم رسم شيء جديد باستخدام قلم رصاص وورقة عادية.",
+            "حاول حل بعض الألغاز الذهنية أو رتب بعض المهام المعلقة في عقلك."
+        ]
+    };
+
+    function setCategory(cat) {
+        currentCategory = cat;
+        document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(`cat-${cat}`).classList.add('active');
+    }
+
+    function generateIdea() {
+        const list = ideasDB[currentCategory];
+        const text = document.getElementById('ideaText');
+        text.style.opacity = 0;
+        setTimeout(() => {
+            text.innerText = list[Math.floor(Math.random() * list.length)];
+            text.style.opacity = 1;
+        }, 150);
+    }
+</script>
+
+</body>
+</html>
